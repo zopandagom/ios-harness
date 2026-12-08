@@ -179,6 +179,7 @@ UI 테스트 타깃은 처음에 만들지 않는다. 앱을 실제로 띄워 �
    }
    ```
 3. `make project && make test`. 워크스페이스 스킴에 들어가므로 `make test`·CI 에서 단위 테스트와 함께 돈다.
+- `uiTests: true` 와 `UITests/` 폴더는 함께 두고 함께 지운다. 타깃은 매니페스트 플래그로, macOS 의 ad-hoc 서명(`Makefile` 의 `SIGNING`)은 폴더가 있는지로 정해지므로 하나만 있으면 생성·서명이 어긋난다.
 - UI 테스트는 앱을 다른 프로세스로 띄워 조작한다. 앱 모듈을 import 하지 않고, 요소는 View 에 붙인 `accessibilityIdentifier` 로 찾는다.
 - 화면 로직은 Model 테스트가 맡는다. UI 테스트는 화면 연결·이동처럼 Model 테스트로 볼 수 없는 흐름에만 쓴다 (CONVENTIONS §3).
 
