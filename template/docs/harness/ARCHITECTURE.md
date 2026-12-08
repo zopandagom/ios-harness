@@ -89,7 +89,7 @@ flowchart TD
 ### 모듈 종류와 타깃
 | 종류 | 위치 | 타깃 | 역할 |
 |---|---|---|---|
-| App | `Projects/App` | `__APP_NAME__` | 유일한 조립 지점. Impl 을 생성해 Model 에 주입 |
+| App | `Projects/App` | `__APP_NAME__` · (필요할 때) `__APP_NAME__UITests` | 유일한 조립 지점. Impl 을 생성해 Model 에 주입 |
 | Feature | `Projects/Features/<Name>` | `<Name>Feature` · `<Name>FeatureTests` · `<Name>FeatureExample` | 화면 하나 또는 흐름 하나. Model + View |
 | Client | `Projects/Clients/<Name>` | `<Name>Interface` · `<Name>Impl` · `<Name>Testing` · `<Name>Tests` | 외부 시스템 경계 |
 | Shared | `Projects/Shared/<Name>` | `<Name>` · `<Name>Tests` | 여러 모듈이 함께 쓰는 코드. `Core`(도메인 값 타입·규칙), 필요해지면 `DesignSystem`(공용 UI) |
@@ -124,7 +124,7 @@ flowchart TD
 - 서명: 모든 타깃이 Xcode 자동 서명(`CODE_SIGN_STYLE=Automatic`)과 `Env.developmentTeam` 팀을 쓴다. 실기기·배포 빌드는 Xcode 가 인증서·프로파일을 관리하고, `make build`/`make test` 와 CI 는 `CODE_SIGNING_ALLOWED=NO` 로 서명 없이 빌드한다.
 <!-- <<< ios -->
 <!-- >>> macos -->
-- 서명: 모든 타깃이 Xcode 자동 서명(`CODE_SIGN_STYLE=Automatic`)과 `Env.developmentTeam` 팀을 쓴다. 배포 빌드는 Xcode 가 인증서·프로파일을 관리한다(팀 ID 필요). 팀이 비어 있으면 이 Mac 에서 실행할 때만 ad-hoc 서명으로 돌고, `make build`/`make test` 와 CI 는 `CODE_SIGNING_ALLOWED=NO` 로 서명 없이 빌드한다.
+- 서명: 모든 타깃이 Xcode 자동 서명(`CODE_SIGN_STYLE=Automatic`)과 `Env.developmentTeam` 팀을 쓴다. 배포 빌드는 Xcode 가 인증서·프로파일을 관리한다(팀 ID 필요). 팀이 비어 있으면 이 Mac 에서 실행할 때만 ad-hoc 서명으로 돈다. `make build`/`make test` 와 CI 는 `CODE_SIGNING_ALLOWED=NO` 로 서명 없이 빌드한다. UI 테스트(`Projects/App/UITests`)를 켜면 Runner 가 서명 없이 실행되지 않으므로 팀과 상관없이 ad-hoc 서명(`Makefile` 의 `SIGNING`)으로 바뀐다. 이때 프로비저닝 프로파일이 필요한 entitlement(iCloud·Push 등)를 쓰면 이 빌드가 실패할 수 있다.
 <!-- <<< macos -->
 - 타깃 소스·리소스는 Xcode 동기화 폴더(`buildableFolders`)로 연결한다. 기존 폴더 안에서 파일을 추가·삭제하면 다시 생성하지 않아도 Xcode 와 빌드에 반영된다. 모듈·타깃·의존성을 바꿀 때만 `make project` 를 다시 돌린다.
 
@@ -161,6 +161,27 @@ flowchart TD
    ```
 3. `Sources` 에 `OnboardingModel`, `OnboardingView`. `Tests` 에 Model 테스트. `Example` 에 `@main` 데모 앱과 `#Preview`.
 4. App 매니페스트 dependencies 에 `.feature(.onboarding)` 추가, `__APP_NAME__App` 에서 Model 을 만들어 연결.
+
+### UI 테스트 추가
+UI 테스트 타깃은 처음에 만들지 않는다. 앱을 실제로 띄워 화면 흐름을 확인해야 할 때 켠다.
+1. `Projects/App/Project.swift` 의 `Project.app(…)` 에 `uiTests: true` 를 더한다. `__APP_NAME__UITests` 타깃(XCTest UI 테스트 번들, 대상 앱 `__APP_NAME__`)이 생긴다.
+2. `Projects/App/UITests/` 에 XCTest 테스트를 둔다 (`XCUIApplication` 은 Swift Testing 이 지원하지 않는다, CONVENTIONS §3):
+   ```swift
+   import XCTest
+
+   final class LaunchUITests: XCTestCase {
+     @MainActor
+     func testLaunch() {
+       let app = XCUIApplication()
+       app.launch()
+       XCTAssertEqual(app.state, .runningForeground)
+     }
+   }
+   ```
+3. `make project && make test`. 워크스페이스 스킴에 들어가므로 `make test`·CI 에서 단위 테스트와 함께 돈다.
+- `uiTests: true` 와 `UITests/` 폴더는 함께 두고 함께 지운다. 타깃은 매니페스트 플래그로, macOS 의 ad-hoc 서명(`Makefile` 의 `SIGNING`)은 폴더가 있는지로 정해지므로 하나만 있으면 생성·서명이 어긋난다.
+- UI 테스트는 앱을 다른 프로세스로 띄워 조작한다. 앱 모듈을 import 하지 않고, 요소는 View 에 붙인 `accessibilityIdentifier` 로 찾는다.
+- 화면 로직은 Model 테스트가 맡는다. UI 테스트는 화면 연결·이동처럼 Model 테스트로 볼 수 없는 흐름에만 쓴다 (CONVENTIONS §3).
 
 ## 4. 확정된 기술 결정
 앱마다 다르므로 프로젝트 문서 [docs/PRODUCT.md](../PRODUCT.md) §2 에 있다.
