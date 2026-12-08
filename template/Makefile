@@ -6,9 +6,12 @@ WORKSPACE := __APP_NAME__.xcworkspace
 SCHEME ?= __APP_NAME__-Workspace
 # >>> ios
 DESTINATION ?= platform=iOS Simulator,name=iPhone 17,OS=latest
+SIGNING := CODE_SIGNING_ALLOWED=NO
 # <<< ios
 # >>> macos
 DESTINATION ?= platform=macOS,arch=$(shell uname -m)
+# UI 테스트 Runner 는 서명이 없으면 실행 전에 죽으므로, 팀 설정과 상관없이 ad-hoc 서명으로 빌드한다
+SIGNING := CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
 # <<< macos
 RESULT_BUNDLE := build/TestResults.xcresult
 
@@ -28,7 +31,7 @@ project:
 	$(MISE) tuist generate --no-open
 
 BUILD = $(MISE) xcodebuild build -workspace $(WORKSPACE) -scheme $(SCHEME) -destination '$(DESTINATION)' \
-	CODE_SIGNING_ALLOWED=NO
+	$(SIGNING)
 
 ## BUILD_LOG=<경로> 를 주면 빌드 로그는 그 파일에 쓰고 종료 코드와 실패 줄(최대 20줄)만 출력한다 (팀 구현의 구현자, CONVENTIONS §6).
 ## 앞서 도는 project 의 출력은 그대로 나오고, 생성이 실패하면 exit 줄 없이 tuist 오류로 끝난다
@@ -46,7 +49,7 @@ test: project
 	set -o pipefail && $(MISE) xcodebuild test \
 		-workspace $(WORKSPACE) -scheme $(SCHEME) -destination '$(DESTINATION)' \
 		-resultBundlePath $(RESULT_BUNDLE) \
-		CODE_SIGNING_ALLOWED=NO | $(MISE) xcbeautify
+		$(SIGNING) | $(MISE) xcbeautify
 
 ## git 훅 동작 테스트: 임시 레포에서 main 커밋·머지 커밋·push 차단과 기능 브랜치 통과 확인 (make test 가 포함)
 test-hooks:

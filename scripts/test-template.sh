@@ -1,8 +1,8 @@
 #!/bin/bash
 # 템플릿이 깨지지 않았는지 확인한다. 로컬과 CI(.github/workflows/template.yml)가 같이 쓴다.
 #   0. 하네스 업데이트: 사본 하네스로 만든 프로젝트에 다음 버전 변경을 update-app.sh 로 가져온다 (충돌 없음·충돌·옛 한 줄 형식).
-#   1. iOS 기본 변형(네트워크 금지): 생성 → no_network 규칙 확인 → make lint → make test → 하네스 문서 보호 확인.
-#   2. macOS 네트워크 허용 변형: 생성 → no_network 규칙·iOS 블록이 빠졌는지 확인 → make lint → make test.
+#   1. iOS 기본 변형(네트워크 금지): 생성 → no_network 규칙 확인 → UI 테스트 켜기 → make lint → make test → 하네스 문서 보호 확인.
+#   2. macOS 네트워크 허용 변형: 생성 → no_network 규칙·iOS 블록이 빠졌는지 확인 → UI 테스트 켜기 → make lint → make test.
 #   3. 나머지 조합(iOS 네트워크 허용, macOS 네트워크 금지): 생성만 하고 no_network 규칙 유무를 본다.
 #      토큰·블록 표시 잔여는 new-app.sh 가 매번 검사한다.
 # 사용: test-template.sh [작업 디렉터리]   (기본: build/template-test)
@@ -15,6 +15,27 @@ mkdir -p "$work"
 
 check() { # <디렉터리>: SwiftFormat·doc-refs 처럼 git 루트를 기준으로 도는 도구를 위해 git init 후 lint·test
   (cd "$1" && git init -q -b main && make lint && make test)
+}
+
+# UI 테스트 타깃(필요할 때 켜는 Project.app(uiTests: true), ARCHITECTURE §3)을 켜고 앱을 띄우는 테스트 하나를 넣는다.
+# check 의 make test 가 UI 테스트까지 돌린다 (macOS 는 ad-hoc 서명이어야 Runner 가 뜬다).
+enable_ui_tests() {
+  local app="$1/Projects/App"
+  perl -0pi -e 's/\]\n\)\n\z/],\n  uiTests: true\n)\n/' "$app/Project.swift"
+  grep -q 'uiTests: true' "$app/Project.swift" || { echo "FAIL: App 매니페스트에 uiTests 를 켜지 못했습니다." >&2; exit 1; }
+  mkdir -p "$app/UITests"
+  cat >"$app/UITests/LaunchUITests.swift" <<'SWIFT'
+import XCTest
+
+final class LaunchUITests: XCTestCase {
+  @MainActor
+  func testLaunch() {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertEqual(app.state, .runningForeground)
+  }
+}
+SWIFT
 }
 
 # 하네스 업데이트: 하네스 사본(v1)으로 만든 프로젝트를 고친 뒤, 사본을 고쳐(v2) update-app.sh 로 가져온다.
@@ -106,6 +127,7 @@ harness_docs_check() {
 "$root/scripts/new-app.sh" --dest "$work/Sample" --name SampleApp --display-name "샘플 앱" \
   --bundle-id com.example.sampleapp --os-version 26.0
 grep -q 'no_network' "$work/Sample/.swiftlint.yml" || { echo "FAIL: 기본 변형에 no_network 규칙이 없습니다." >&2; exit 1; }
+enable_ui_tests "$work/Sample"
 check "$work/Sample"
 harness_docs_check "$work/Sample"
 
@@ -119,6 +141,7 @@ if grep -rqI --exclude-dir=.git -E 'iPhone|UILaunchScreen|platform=iOS' "$work/M
   echo "FAIL: macOS 변형에 iOS 블록이 남았습니다." >&2
   exit 1
 fi
+enable_ui_tests "$work/MacSample"
 check "$work/MacSample"
 
 # 생성만 하는 조합. <디렉터리> <no_network 규칙이 있어야 하면 1> <new-app.sh 인자…>
@@ -131,4 +154,4 @@ generate_only() {
 }
 generate_only NetworkedIOS 0 --name NetworkedApp --bundle-id com.example.networked --allow-network
 generate_only OfflineMac 1 --name OfflineMacApp --bundle-id com.example.offlinemac --platform macos
-echo "PASS: 템플릿 생성 · lint · 빌드 · 테스트 (iOS, macOS) + 생성 확인 (iOS 네트워크 허용, macOS 네트워크 금지)"
+echo "PASS: 템플릿 생성 · lint · 빌드 · 테스트·UI 테스트 (iOS, macOS) + 생성 확인 (iOS 네트워크 허용, macOS 네트워크 금지)"

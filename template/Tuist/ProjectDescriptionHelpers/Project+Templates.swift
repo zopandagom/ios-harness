@@ -36,23 +36,37 @@ public enum Env {
 
 public extension Project {
   /// 앱 조립 지점. Feature 와 Client Impl 을 모두 알고 있는 유일한 모듈.
-  static func app(infoPlist: [String: Plist.Value], dependencies: [TargetDependency]) -> Project {
-    Project(
+  /// - Parameter uiTests: 필요해지면 켠다. `UITests` 폴더의 XCTest UI 테스트(`XCUIApplication`)로 앱을 실행하는
+  ///   `<AppName>UITests` 타깃을 만든다. 워크스페이스 스킴에 들어가 `make test`·CI 에서 함께 돈다.
+  static func app(
+    infoPlist: [String: Plist.Value],
+    dependencies: [TargetDependency],
+    uiTests: Bool = false
+  ) -> Project {
+    let app = Target.target(
+      name: Env.appName,
+      destinations: Env.destinations,
+      product: .app,
+      bundleId: Env.bundleIdPrefix,
+      deploymentTargets: Env.deploymentTargets,
+      infoPlist: .extendingDefault(with: Env.appInfoPlist.merging(infoPlist) { $1 }),
+      buildableFolders: ["Sources", "Resources"],
+      dependencies: dependencies
+    )
+    let uiTestTarget = Target.target(
+      name: "\(Env.appName)UITests",
+      destinations: Env.destinations,
+      product: .uiTests,
+      bundleId: Env.bundleId("\(Env.appName)UITests"),
+      deploymentTargets: Env.deploymentTargets,
+      buildableFolders: ["UITests"],
+      dependencies: [.target(name: Env.appName)]
+    )
+    return Project(
       name: "App",
       options: .options(defaultKnownRegions: ["ko", "en"], developmentRegion: "ko"),
       settings: .settings(base: Env.baseSettings),
-      targets: [
-        .target(
-          name: Env.appName,
-          destinations: Env.destinations,
-          product: .app,
-          bundleId: Env.bundleIdPrefix,
-          deploymentTargets: Env.deploymentTargets,
-          infoPlist: .extendingDefault(with: Env.appInfoPlist.merging(infoPlist) { $1 }),
-          buildableFolders: ["Sources", "Resources"],
-          dependencies: dependencies
-        ),
-      ]
+      targets: uiTests ? [app, uiTestTarget] : [app]
     )
   }
 
