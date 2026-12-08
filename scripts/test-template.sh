@@ -17,9 +17,6 @@ check() { # <디렉터리>: SwiftFormat·doc-refs 처럼 git 루트를 기준으
   (cd "$1" && git init -q -b main && make lint && make test)
 }
 
-# UI 테스트 타깃(필요할 때 켜는 Project.app(uiTests: true), ARCHITECTURE §3)을 켜고 앱을 띄우는 테스트 하나를 넣는다.
-# check 의 make test 가 UI 테스트까지 돌린다 (macOS 는 ad-hoc 서명이어야 Runner 가 뜬다).
-# 타깃 템플릿은 플랫폼 공통이라 macOS 변형에서만 켜서 타깃 생성과 ad-hoc 서명 분기를 함께 본다. iOS 변형은 기본 상태(꺼짐)를 본다.
 # <디렉터리> <기대 값>: Makefile 의 SIGNING 이 펼쳐진 값을 빌드 없이 확인한다 (macOS 는 UITests 폴더 유무로 갈린다).
 expect_signing() {
   local got
@@ -28,6 +25,9 @@ expect_signing() {
 }
 adhoc='CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM='
 
+# UI 테스트 타깃(필요할 때 켜는 Project.app(uiTests: true), ARCHITECTURE §3)을 켜고 앱을 띄우는 테스트 하나를 넣는다.
+# check 의 make test 가 UI 테스트까지 돌린다 (macOS 는 ad-hoc 서명이어야 Runner 가 뜬다).
+# 타깃 템플릿은 플랫폼 공통이라 macOS 변형에서만 켜서 타깃 생성과 ad-hoc 서명 분기를 함께 본다. iOS 변형은 기본 상태(꺼짐)를 본다.
 enable_ui_tests() {
   local app="$1/Projects/App"
   perl -0pi -e 's/\]\n\)\n\z/],\n  uiTests: true\n)\n/' "$app/Project.swift"
