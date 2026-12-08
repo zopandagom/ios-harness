@@ -10,8 +10,9 @@ SIGNING := CODE_SIGNING_ALLOWED=NO
 # <<< ios
 # >>> macos
 DESTINATION ?= platform=macOS,arch=$(shell uname -m)
-# UI 테스트 Runner 는 서명이 없으면 실행 전에 죽으므로, 팀 설정과 상관없이 ad-hoc 서명으로 빌드한다
-SIGNING := CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+# UI 테스트 Runner 는 서명이 없으면 실행 전에 죽으므로, UI 테스트(Projects/App/UITests)가 있으면 팀 설정과 상관없이
+# ad-hoc 서명으로 빌드한다. 없으면 서명하지 않는다 (프로비저닝 프로파일이 필요한 entitlement 도 빌드된다)
+SIGNING := $(if $(wildcard Projects/App/UITests),CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=,CODE_SIGNING_ALLOWED=NO)
 # <<< macos
 RESULT_BUNDLE := build/TestResults.xcresult
 
