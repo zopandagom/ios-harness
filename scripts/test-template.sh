@@ -1,7 +1,7 @@
 #!/bin/bash
 # 템플릿이 깨지지 않았는지 확인한다. 로컬과 CI(.github/workflows/template.yml)가 같이 쓴다.
 #   0. 하네스 업데이트: 사본 하네스로 만든 프로젝트에 다음 버전 변경을 update-app.sh 로 가져온다 (충돌 없음·충돌·옛 한 줄 형식).
-#   1. iOS 기본 변형(네트워크 금지): 생성 → no_network 규칙 확인 → UI 테스트 켜기 → make lint → make test → 하네스 문서 보호 확인.
+#   1. iOS 기본 변형(네트워크 금지, UI 테스트 없음): 생성 → no_network 규칙 확인 → make lint → make test → 하네스 문서 보호 확인.
 #   2. macOS 네트워크 허용 변형: 생성 → no_network 규칙·iOS 블록이 빠졌는지 확인 → UI 테스트 켜기 → make lint → make test.
 #   3. 나머지 조합(iOS 네트워크 허용, macOS 네트워크 금지): 생성만 하고 no_network 규칙 유무를 본다.
 #      토큰·블록 표시 잔여는 new-app.sh 가 매번 검사한다.
@@ -19,6 +19,7 @@ check() { # <디렉터리>: SwiftFormat·doc-refs 처럼 git 루트를 기준으
 
 # UI 테스트 타깃(필요할 때 켜는 Project.app(uiTests: true), ARCHITECTURE §3)을 켜고 앱을 띄우는 테스트 하나를 넣는다.
 # check 의 make test 가 UI 테스트까지 돌린다 (macOS 는 ad-hoc 서명이어야 Runner 가 뜬다).
+# 타깃 템플릿은 플랫폼 공통이라 macOS 변형에서만 켜서 타깃 생성과 ad-hoc 서명 분기를 함께 본다. iOS 변형은 기본 상태(꺼짐)를 본다.
 enable_ui_tests() {
   local app="$1/Projects/App"
   perl -0pi -e 's/\]\n\)\n\z/],\n  uiTests: true\n)\n/' "$app/Project.swift"
@@ -127,7 +128,6 @@ harness_docs_check() {
 "$root/scripts/new-app.sh" --dest "$work/Sample" --name SampleApp --display-name "샘플 앱" \
   --bundle-id com.example.sampleapp --os-version 26.0
 grep -q 'no_network' "$work/Sample/.swiftlint.yml" || { echo "FAIL: 기본 변형에 no_network 규칙이 없습니다." >&2; exit 1; }
-enable_ui_tests "$work/Sample"
 check "$work/Sample"
 harness_docs_check "$work/Sample"
 
@@ -154,4 +154,4 @@ generate_only() {
 }
 generate_only NetworkedIOS 0 --name NetworkedApp --bundle-id com.example.networked --allow-network
 generate_only OfflineMac 1 --name OfflineMacApp --bundle-id com.example.offlinemac --platform macos
-echo "PASS: 템플릿 생성 · lint · 빌드 · 테스트·UI 테스트 (iOS, macOS) + 생성 확인 (iOS 네트워크 허용, macOS 네트워크 금지)"
+echo "PASS: 템플릿 생성 · lint · 빌드 · 테스트 (iOS, macOS+UI 테스트) + 생성 확인 (iOS 네트워크 허용, macOS 네트워크 금지)"
